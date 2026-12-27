@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.4
+// @version      4.0.5
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -12,10 +12,10 @@
 // @updateURL    https://merolmuspi.dev/minellion-customiser.user.js
 // @downloadURL  https://merolmuspi.dev/minellion-customiser.user.js
 // @resource     thumbs   https://merolmuspi.dev/customiser/thumbs.webp?12
-// @resource     paleoak  https://merolmuspi.dev/customiser/paleoak.webp
-// @resource     mushroom https://merolmuspi.dev/customiser/mushroom.webp
-// @resource     ice      https://merolmuspi.dev/customiser/ice.webp
-// @resource     dappled  https://merolmuspi.dev/customiser/dappled.webp
+// @resource     paleoak  https://merolmuspi.dev/customiser/paleoak.webp?2
+// @resource     mushroom https://merolmuspi.dev/customiser/mushroom.webp?2
+// @resource     ice      https://merolmuspi.dev/customiser/ice.webp?2
+// @resource     dappled  https://merolmuspi.dev/customiser/dappled.webp?2
 // @resource     desert   https://merolmuspi.dev/customiser/desert.webp
 // @resource     grass    https://merolmuspi.dev/customiser/grass.webp
 // @resource     cherry   https://merolmuspi.dev/customiser/cherry.webp
@@ -23,7 +23,7 @@
 // @resource     deepdark https://merolmuspi.dev/customiser/deepdark.webp
 // @resource     snow     https://merolmuspi.dev/customiser/snow.webp
 // @resource     end      https://merolmuspi.dev/customiser/end.webp
-// @resource     meadow   https://merolmuspi.dev/customiser/meadow.webp
+// @resource     meadow   https://merolmuspi.dev/customiser/meadow.webp?2
 // ==/UserScript==
 
 (() => {
