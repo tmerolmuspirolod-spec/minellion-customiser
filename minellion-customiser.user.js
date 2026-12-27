@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.1
+// @version      4.0.2
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -54,7 +54,7 @@
   ];
   // [title, [key, label, type, default, min, max]...]
   const GROUPS = [
-    ['Background', ['arena', 'Background', 'arena', ''], ['arenaPage', 'Behind the menus too', 'checkbox', false], ['noWorld', 'Hide the 3D scene', 'checkbox', false],
+    ['Background', ['arena', 'Background', 'arena', ''], ['arenaPage', 'Also show outside games', 'checkbox', false], ['noWorld', 'Hide the 3D scene', 'checkbox', false],
       ['bg', 'Background colour', 'color', ''], ['bgImg', 'Background image link', 'text', '']],
     ['Colours', ['menu', 'Menus', 'color', ''], ['text', 'Text', 'color', ''], ['btn', 'Buttons', 'color', ''], ['btnText', 'Button text', 'color', ''],
       ['input', 'Text boxes', 'color', ''], ['answer', 'Answer box', 'color', ''], ['prompt', 'Prompt', 'color', ''], ['link', 'Links', 'color', '']],
@@ -392,6 +392,9 @@
       ask.scrollIntoView({ block: 'nearest' });
     };
     const set = all => { change(all); draw(); };
+    // a first picture shows right away, not only in the next game
+    const setArena = id => set({ arena: id, ...(id && !s.arena ? { arenaPage: true } : {}) });
+    const switches = {}; // key -> shows a checkbox as it is now
 
     for (const [name, theme] of Object.entries(THEMES)) {
       const strip = h('i');
@@ -408,9 +411,9 @@
         try { picture = await readPicture(file.files[0]); }
         catch { say('Could not read that picture. Try a PNG or JPG.', 'red'); return; }
         GM_setValue(PICTURE, picture);
-        set({ arena: 'custom' });
+        setArena('custom');
       };
-      const tile = (name, id, pic, onclick = () => set({ arena: id })) => {
+      const tile = (name, id, pic, onclick = () => setArena(id)) => {
         const b = button('', onclick, 'btn shop-tile');
         b.classList.toggle('on', s.arena === id);
         b.append(pic, name);
@@ -435,8 +438,9 @@
       if (type === 'arena') return arenaPicker();
       const tag = h('span.name', { textContent: name });
       if (type === 'checkbox') {
-        const state = h('span.btn.slim', { textContent: s[key] ? 'ON' : 'OFF' });
-        const box = h('input', { type, checked: s[key], oninput: () => { change({ [key]: box.checked }); state.textContent = box.checked ? 'ON' : 'OFF'; } });
+        const state = h('span.btn.slim'), box = h('input', { type, oninput: () => { change({ [key]: box.checked }); switches[key](); } });
+        switches[key] = () => { box.checked = s[key]; state.textContent = s[key] ? 'ON' : 'OFF'; };
+        switches[key]();
         return h('label.check', {}, tag, box, state);
       }
       if (type === 'color') {
@@ -459,7 +463,12 @@
         show();
         return h('label.slider', { ariaLabel: name }, box, text);
       }
-      const box = h(`${type === 'textarea' ? 'textarea' : 'input'}.field`, { value: s[key], spellcheck: false, ariaLabel: name, oninput: () => change({ [key]: box.value }) });
+      const box = h(`${type === 'textarea' ? 'textarea' : 'input'}.field`, { value: s[key], spellcheck: false, ariaLabel: name, oninput: () => {
+        // the picture of a link is behind the 3D scene
+        const first = key === 'bgImg' && !s.bgImg && box.value.trim();
+        change({ [key]: box.value, ...(first ? { noWorld: true } : {}) });
+        if (first) switches.noWorld();
+      } });
       return type === 'textarea' ? h('div.all', {}, box) : h('label.text', {}, tag, box);
     }
 
