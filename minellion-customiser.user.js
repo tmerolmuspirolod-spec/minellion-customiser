@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.3
+// @version      4.0.4
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -11,7 +11,7 @@
 // @grant        GM_getResourceURL
 // @updateURL    https://merolmuspi.dev/minellion-customiser.user.js
 // @downloadURL  https://merolmuspi.dev/minellion-customiser.user.js
-// @resource     thumbs   https://merolmuspi.dev/customiser/thumbs.webp
+// @resource     thumbs   https://merolmuspi.dev/customiser/thumbs.webp?12
 // @resource     paleoak  https://merolmuspi.dev/customiser/paleoak.webp
 // @resource     mushroom https://merolmuspi.dev/customiser/mushroom.webp
 // @resource     ice      https://merolmuspi.dev/customiser/ice.webp
@@ -23,6 +23,7 @@
 // @resource     deepdark https://merolmuspi.dev/customiser/deepdark.webp
 // @resource     snow     https://merolmuspi.dev/customiser/snow.webp
 // @resource     end      https://merolmuspi.dev/customiser/end.webp
+// @resource     meadow   https://merolmuspi.dev/customiser/meadow.webp
 // ==/UserScript==
 
 (() => {
@@ -50,7 +51,7 @@
   // in the order of the thumbnails in thumbs.webp
   const ARENAS = [
     ['paleoak', 'Pale Oak'], ['mushroom', 'Mushroom'], ['ice', 'Ice'], ['dappled', 'Dappled Forest'], ['desert', 'Desert'], ['grass', 'Grass'],
-    ['cherry', 'Cherry'], ['nether', 'Nether'], ['deepdark', 'Deep Dark'], ['snow', 'Snow'], ['end', 'End']
+    ['cherry', 'Cherry'], ['nether', 'Nether'], ['deepdark', 'Deep Dark'], ['snow', 'Snow'], ['end', 'End'], ['meadow', 'Meadow Sunset']
   ];
   // [title, [key, label, type, default, min, max]...]
   const GROUPS = [

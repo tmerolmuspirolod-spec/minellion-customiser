@@ -4,7 +4,7 @@ A userscript that changes how [minellion.io](https://minellion.io) looks for you
 
 ## What it does
 
-- **Customiser:** backgrounds, colours, buttons, text, size, filters and your own CSS. Eleven backgrounds come with it and you can use your own picture. Copy theme puts your settings on the clipboard to share, without your picture.
+- **Customiser:** backgrounds, colours, buttons, text, size, filters and your own CSS. Twelve backgrounds come with it and you can use your own picture. Copy theme puts your settings on the clipboard to share, without your picture.
 - **Previews:** every name style in the shop, to try on. It shows what a look costs and which ones are earned.
 
 Both are in the game's menu. Alt+C and Alt+V open them too, Escape closes them.
