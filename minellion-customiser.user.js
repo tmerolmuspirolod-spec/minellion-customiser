@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0
+// @version      4.0.1
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -160,10 +160,10 @@
   }
 
   // the pictures are large, so their style is only written when the choice changes
-  let arenaShown = '';
+  let arenaShown = [];
   function applyArena() {
-    const now = `${s.arena}|${s.arenaPage}|${s.arena === 'custom' ? picture.length : ''}`;
-    if (now === arenaShown) return;
+    const now = [s.arena, s.arenaPage, s.arena === 'custom' ? picture : ''];
+    if (now.every((v, i) => v === arenaShown[i])) return;
     arenaShown = now;
     const url = quoted(arenaUrl());
     arenaStyle.textContent = !url ? '' : `:root{--mc-arena:url("${url}")}
@@ -519,12 +519,20 @@
 
   const marked = new Map(); // element -> what was in it
   function unmark(e) {
-    const old = marked.get(e);
-    if (old.span.parentNode === e) e.replaceChildren(...old.nodes);
-    if (!old.plated) e.classList.remove('plated');
+    const old = marked.get(e), ours = old.span.parentNode === e;
+    if (ours) e.replaceChildren(...old.nodes);
+    // when the game has drawn something else in it since, the class goes by that
+    if (ours ? !old.plated : !e.matches('.ns-plated') && !e.querySelector('.ns-plated')) e.classList.remove('plated');
     e.removeAttribute('data-mc-me');
     marked.delete(e);
   }
+
+  // the game can still change what was taken out, so then it goes back
+  const keptWatch = new MutationObserver(records => {
+    const back = [...marked].filter(([, old]) => records.some(r => old.nodes.some(n => n.contains(r.target)))).map(([e]) => e);
+    back.forEach(unmark);
+    mark(back);
+  });
 
   // draws your name in the elements that hold it and nothing else
   function mark(elements) {
@@ -536,7 +544,9 @@
       if (!e.isConnected || e.textContent.trim() !== name || e.closest('[data-mc-me],script,style,textarea,option')) continue;
       if ([...e.children].some(c => c.textContent.trim() === name)) continue;
       const span = h('span');
-      marked.set(e, { span, nodes: [...e.childNodes], plated: e.classList.contains('plated') });
+      const nodes = [...e.childNodes];
+      marked.set(e, { span, nodes, plated: e.classList.contains('plated') });
+      for (const n of nodes) keptWatch.observe(n, { childList: true, subtree: true, characterData: true });
       drawName(span, name, look, getComputedStyle(e).color);
       e.replaceChildren(span);
       e.setAttribute('data-mc-me', '');
@@ -568,18 +578,29 @@
   let drawWorn = () => {};
   function dress() {
     nameWatch.disconnect();
+    keptWatch.disconnect();
     for (const e of [...marked.keys()]) unmark(e);
     if (worn.name.trim() && worn.list.length) {
       mark(document.body.querySelectorAll('*'));
       nameWatch.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
-    drawWorn();
   }
-  function setWorn(now) {
-    worn = { ...worn, ...now };
+  let wornLater = 0;
+  function wornNow() {
+    clearTimeout(wornLater);
+    wornLater = 0;
     GM_setValue(WORN, worn);
     dress();
   }
+  // while typing a name the page is only searched once it is there
+  function setWorn(now, typing = false) {
+    worn = { ...worn, ...now };
+    drawWorn();
+    clearTimeout(wornLater);
+    if (typing) wornLater = setTimeout(wornNow, 400);
+    else wornNow();
+  }
+  addEventListener('pagehide', () => { if (wornLater) wornNow(); });
   // on, or off when it is on already. A colour and a palette both colour the name, so only one of them fits
   function toggleItem(item) {
     const slot = i => i.type === 'palette' ? 'colour' : i.type;
@@ -614,7 +635,7 @@
     }
 
     let type = 'plate', filter = 0;
-    const who = h('input.field', { value: worn.name, spellcheck: false, oninput: () => setWorn({ name: who.value }) });
+    const who = h('input.field', { value: worn.name, spellcheck: false, oninput: () => setWorn({ name: who.value }, true) });
     const find = h('input.field', { spellcheck: false, oninput: () => draw() });
     const show = button('', () => { filter = (filter + 1) % FILTERS.length; draw(); });
     const tabs = TYPES.map(([id, title]) => button(title, () => { type = id; find.value = ''; draw(); }));
@@ -623,7 +644,9 @@
     const tiles = shop.SHOP_ITEMS.filter(i => TYPES.some(t => t[0] === i.type)).map(item => {
       const parts = (item.parts ?? []).map(id => itemOf.get(id)?.name).filter(Boolean).join(', ');
       const name = h('span.shop-nm'), tag = h('span.shop-wear', { textContent: 'Wearing' });
-      drawName(name, item.name, names.wearWith(null, item));
+      // Shimmer is white, so on a white name it does not show
+      const under = item.type === 'effect' ? names.wearWith(null, itemOf.get('c-sky')) : null;
+      drawName(name, item.name, names.wearWith(under, item));
       const tile = button('', () => toggleItem(item), 'btn shop-tile');
       tile.append(h('span.shop-top', {}, tag), name, ...[parts, howToGet(item)].filter(Boolean).map(t => h('span.shop-in.shop-sm', { textContent: t })));
       return { item, tile, tag, words: `${item.name} ${parts}`.toLowerCase() };
@@ -652,9 +675,11 @@
       copyMoves();
       const url = quoted(arenaUrl());
       if (url) arena.style.backgroundImage = `url("${url}")`;
-      const bought = items.filter(FILTERS[1][1]);
+      const bought = items.filter(FILTERS[1][1]), drawn = names.wearItems(look);
+      const unseen = drawn?.e?.effect === 'shimmer' && !drawn.n;
       side.replaceChildren(arena, h('p.gray', { textContent: items.map(i => i.name + (i.earned ? ' (earned)' : i.sold === false ? ' (not sold)' : '')).join(', ') || 'Nothing on' }),
-        ...(bought.length ? [h('p.coins', { textContent: `${bought.reduce((sum, i) => sum + (shop.coinsOf(i) ?? 0), 0)} coins` })] : []));
+        ...(bought.length ? [h('p.coins', { textContent: `${bought.reduce((sum, i) => sum + (shop.coinsOf(i) ?? 0), 0)} coins` })] : []),
+        ...(unseen ? [h('p', { textContent: 'Shimmer is white. Put on a colour or palette to see it.' })] : []));
     };
 
     const labelled = (text, input) => h('label', {}, text, input);
