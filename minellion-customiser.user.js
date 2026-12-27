@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.2
+// @version      4.0.3
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -77,37 +77,50 @@
   const RISKY = ['bgImg', 'cursor', 'css'];
 
   // the settings in an object that make sense, with the risky ones apart. null when there are none
+  const isPicture = v => typeof v === 'string' && /^data:image\//i.test(v);
+  function isLink(v) {
+    if (isPicture(v.trim())) return true;
+    try { return /^https?:$/.test(new URL(v.trim(), location.href).protocol); } catch { return false; }
+  }
+
   function clean(raw) {
-    if (!raw || typeof raw !== 'object') return null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const safe = {}, risky = {};
     let known = false;
     for (const [key, , type, , min, max] of FIELDS) {
       if (!Object.hasOwn(raw, key)) continue;
       known = true;
       const v = raw[key];
-      if (type === 'color') { if (/^#[0-9a-f]{6}$/i.test(v)) safe[key] = v; }
+      if (type === 'color') { if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) safe[key] = v; }
       else if (type === 'checkbox') safe[key] = v === true;
-      else if (type === 'range') { if (v !== '' && Number.isFinite(+v)) safe[key] = Math.min(max, Math.max(min, +v)); }
+      else if (type === 'range') { if (['number', 'string'].includes(typeof v) && v !== '' && Number.isFinite(+v)) safe[key] = Math.min(max, Math.max(min, +v)); }
       else if (type === 'arena') { if (v === 'custom' || ARENAS.some(a => a[0] === v)) safe[key] = v; }
-      else if (typeof v === 'string' && v.trim()) (RISKY.includes(key) ? risky : safe)[key] = v;
+      else if (typeof v === 'string' && v.trim() && (!['bgImg', 'cursor'].includes(key) || isLink(v))) (RISKY.includes(key) ? risky : safe)[key] = v;
     }
     return known ? { safe, risky } : null;
+  }
+
+  // says if it worked: storage can be full or blocked
+  function save(key, value) {
+    try { GM_setValue(key, value); return true; }
+    catch (e) { console.warn('Minellion Customiser: could not save', key, e); return false; }
   }
 
   const stored = clean(GM_getValue(SETTINGS, null));
   let s = { ...DEFAULTS, ...stored?.safe, ...stored?.risky };
   let picture = GM_getValue(PICTURE, '');
+  if (!isPicture(picture)) picture = '';
 
   // once: the picture of the older Custom Background script
   if (!GM_getValue('mc-moved', false)) {
     let old = null;
     try { old = localStorage.getItem('minellion_custom_background'); } catch { /* storage is blocked */ }
-    if (old && !picture) {
+    if (isPicture(old) && !picture) {
       picture = old;
-      GM_setValue(PICTURE, old);
-      if (!s.arena) { s.arena = 'custom'; GM_setValue(SETTINGS, s); }
+      save(PICTURE, old);
+      if (!s.arena) { s.arena = 'custom'; save(SETTINGS, s); }
     }
-    GM_setValue('mc-moved', true);
+    save('mc-moved', true);
   }
 
   // false: a data link in Violentmonkey too, like Tampermonkey gives
@@ -149,8 +162,8 @@
     if (s.noAnim) add('*,*::before,*::after', 'animation:none;transition:none');
     if (s.noImg) add('img', 'visibility:hidden');
     // a link can hold a ; so these two are not split
-    if (s.bgImg) css.push(`html,body{background:url("${quoted(s.bgImg)}") center/cover fixed!important}`);
-    if (s.cursor) css.push(`body,body *{cursor:url("${quoted(s.cursor)}"),auto!important}`);
+    if (s.bgImg && isLink(s.bgImg)) css.push(`html,body{background:url("${quoted(s.bgImg)}") center/cover fixed!important}`);
+    if (s.cursor && isLink(s.cursor)) css.push(`body,body *{cursor:url("${quoted(s.cursor)}"),auto!important}`);
     return css.join('\n');
   }
 
@@ -200,7 +213,7 @@
   let saving = 0;
   function saveNow() {
     clearTimeout(saving);
-    if (saving) GM_setValue(SETTINGS, s);
+    if (saving) save(SETTINGS, s);
     saving = 0;
   }
   function change(settings) {
@@ -407,11 +420,21 @@
     function arenaPicker() {
       const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
       file.onchange = async () => {
-        if (!file.files[0]) return;
-        try { picture = await readPicture(file.files[0]); }
-        catch { say('Could not read that picture. Try a PNG or JPG.', 'red'); return; }
-        GM_setValue(PICTURE, picture);
-        setArena('custom');
+        const chosen = file.files[0];
+        if (!chosen) return;
+        if (chosen.size > 20e6) say('That picture is over 20 MB. Choose a smaller one.', 'red');
+        else {
+          let next = '';
+          try { next = await readPicture(chosen); } catch { /* said below */ }
+          if (!isPicture(next)) say('Could not read that picture. Try a PNG or JPG.', 'red');
+          else {
+            picture = next;
+            setArena('custom');
+            if (save(PICTURE, next)) ask.replaceChildren();
+            else say('The picture shows now but could not be saved. It is gone after a reload.', 'red');
+          }
+        }
+        file.value = ''; // or choosing the same file again does nothing
       };
       const tile = (name, id, pic, onclick = () => setArena(id)) => {
         const b = button('', onclick, 'btn shop-tile');
@@ -511,7 +534,7 @@
   // ---- trying on the shop's name styles, with the game's own code for drawing names ----
 
   let worn = { name: '', list: [], ...GM_getValue(WORN, {}) };
-  if (!Array.isArray(worn.list)) worn.list = [];
+  worn.list = Array.isArray(worn.list) ? worn.list.filter(id => typeof id === 'string') : [];
   if (typeof worn.name !== 'string') worn.name = '';
   let names = null, shop = null, itemOf = new Map();
   const loadShop = async () => {
@@ -598,7 +621,7 @@
   function wornNow() {
     clearTimeout(wornLater);
     wornLater = 0;
-    GM_setValue(WORN, worn);
+    save(WORN, worn);
     dress();
   }
   // while typing a name the page is only searched once it is there
