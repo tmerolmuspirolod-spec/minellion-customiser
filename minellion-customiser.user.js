@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.6
+// @version      4.0.7
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -11,7 +11,7 @@
 // @grant        GM_getResourceURL
 // @updateURL    https://merolmuspi.dev/minellion-customiser.user.js
 // @downloadURL  https://merolmuspi.dev/minellion-customiser.user.js
-// @resource     thumbs   https://merolmuspi.dev/customiser/thumbs.webp?14
+// @resource     thumbs   https://merolmuspi.dev/customiser/thumbs.webp?22
 // @resource     paleoak  https://merolmuspi.dev/customiser/paleoak.webp?2
 // @resource     mushroom https://merolmuspi.dev/customiser/mushroom.webp?2
 // @resource     ice      https://merolmuspi.dev/customiser/ice.webp?2
@@ -26,6 +26,14 @@
 // @resource     meadow   https://merolmuspi.dev/customiser/meadow.webp?2
 // @resource     jungle   https://merolmuspi.dev/customiser/jungle.webp
 // @resource     junglesunset https://merolmuspi.dev/customiser/junglesunset.webp
+// @resource     aether   https://merolmuspi.dev/customiser/aether.webp
+// @resource     aethersunset https://merolmuspi.dev/customiser/aethersunset.webp
+// @resource     badlands https://merolmuspi.dev/customiser/badlands.webp
+// @resource     badlandssunset https://merolmuspi.dev/customiser/badlandssunset.webp
+// @resource     badlandsnight https://merolmuspi.dev/customiser/badlandsnight.webp
+// @resource     basalt   https://merolmuspi.dev/customiser/basalt.webp
+// @resource     bastion  https://merolmuspi.dev/customiser/bastion.webp
+// @resource     theend   https://merolmuspi.dev/customiser/theend.webp
 // ==/UserScript==
 
 (() => {
@@ -54,7 +62,9 @@
   const ARENAS = [
     ['paleoak', 'Pale Oak'], ['mushroom', 'Mushroom'], ['ice', 'Ice'], ['dappled', 'Dappled Forest'], ['desert', 'Desert'], ['grass', 'Grass'],
     ['cherry', 'Cherry'], ['nether', 'Nether'], ['deepdark', 'Deep Dark'], ['snow', 'Snow'], ['end', 'End'], ['meadow', 'Meadow Sunset'],
-    ['jungle', 'Jungle'], ['junglesunset', 'Jungle Sunset']
+    ['jungle', 'Jungle'], ['junglesunset', 'Jungle Sunset'], ['aether', 'Aether'], ['aethersunset', 'Aether Sunset'],
+    ['badlands', 'Badlands'], ['badlandssunset', 'Badlands Sunset'], ['badlandsnight', 'Badlands Night'], ['basalt', 'Basalt Deltas'],
+    ['bastion', 'Bastion Remnant'], ['theend', 'The End']
   ];
   // [title, [key, label, type, default, min, max]...]
   const GROUPS = [
