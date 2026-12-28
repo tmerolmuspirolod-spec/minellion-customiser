@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.8
+// @version      4.0.9
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -72,7 +72,7 @@
       ['bg', 'Background colour', 'color', ''], ['bgImg', 'Background image link', 'text', '']],
     ['Colours', ['menu', 'Menus', 'color', ''], ['text', 'Text', 'color', ''], ['btn', 'Buttons', 'color', ''], ['btnText', 'Button text', 'color', ''],
       ['input', 'Text boxes', 'color', ''], ['answer', 'Answer box', 'color', ''], ['prompt', 'Prompt', 'color', ''], ['link', 'Links', 'color', '']],
-    ['Size and filters', ['ui', 'UI size', 'range', 2, 1, 4], ['radius', 'Button roundness', 'range', -1, -1, 30], ['hue', 'Hue shift', 'range', 0, 0, 360],
+    ['Size and filters', ['uiSize', 'UI size', 'range', 0, 0, 4], ['radius', 'Button roundness', 'range', -1, -1, 30], ['hue', 'Hue shift', 'range', 0, 0, 360],
       ['sat', 'Saturation %', 'range', 100, 0, 250], ['bright', 'Brightness %', 'range', 100, 40, 160], ['contrast', 'Contrast %', 'range', 100, 50, 180]],
     ['Hide', ['noLogo', 'Logo', 'checkbox', false], ['noSplash', 'Yellow splash text', 'checkbox', false], ['noFoot', 'Title footer', 'checkbox', false],
       ['noImg', 'Images', 'checkbox', false], ['noAnim', 'Animations', 'checkbox', false], ['noShadowText', 'Text shadows', 'checkbox', false],
@@ -94,11 +94,13 @@
   const isPicture = v => typeof v === 'string' && /^data:image\//i.test(v);
   function isLink(v) {
     if (isPicture(v.trim())) return true;
-    try { return /^https?:$/.test(new URL(v.trim(), location.href).protocol); } catch { return false; }
+    try { return /^https?:$/.test(new URL(v.trim()).protocol); } catch { return false; }
   }
 
   function clean(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    // before 4.0.9 the size was kept as ui, where 2 stood for the game's own
+    if (Object.hasOwn(raw, 'ui') && !Object.hasOwn(raw, 'uiSize')) raw = { ...raw, uiSize: +raw.ui === 2 ? 0 : raw.ui };
     const safe = {}, risky = {};
     let known = false;
     for (const [key, , type, , min, max] of FIELDS) {
@@ -150,7 +152,7 @@
     const add = (selector, rules) => css.push(`${selector}{${rules.split(';').map(r => r + '!important').join(';')}}`);
     if (s.bg) add('html,body', `background:${s.bg}`);
     if (s.noWorld) add('#world', 'visibility:hidden');
-    if (s.ui !== 2) add(':root', `--u:${s.ui}px`);
+    if (s.uiSize) add(':root', `--u:${s.uiSize}px`);
     if (s.menu) {
       add('.screen:not(.page)::before,.screen:not(.page)::after,.screen.page,.screen.page .screen-body,.nav-panel,.nav-body,html.about #about', `background:${s.menu}`);
       add('.tip', `border-image:none;background:${s.menu}`);
@@ -166,6 +168,7 @@
     if (s.answer) add('#answerBar .field', `border-image:none;border-color:#888;background:${s.answer}`);
     if (round) add('.btn,.field', `border-radius:${s.radius}px`);
     if (s.btnText) add('.btn', `color:${s.btnText}`);
+    if (s.btn || round || s.btnText) add('.btn:disabled', 'filter:brightness(.55)');
     if (s.prompt) add('#promptText', `color:${s.prompt}`);
     if (s.link) add('a:not(.btn)', `color:${s.link}`);
     if (s.noShadowText) add('body,body *', 'text-shadow:none');
@@ -335,10 +338,12 @@
   }
 
   // a page covers the game, so opening one leaves the ranked queue, like the game's shop does.
-  // A match that was found just before that still opens, and then the page goes away
+  // A match that was found just before that still opens, and then the page goes away. So it does
+  // when a game starts, which is when the game shows the answer bar
   const gameWatch = new MutationObserver(records => {
-    if (records.some(r => r.target.id === 'room' && !r.target.hidden)) openPage?.close();
-    else leaveQueue();
+    if (!records.some(r => ['room', 'answerBar'].includes(r.target.id) && !r.target.hidden)) return leaveQueue();
+    openPage?.close();
+    if (!document.getElementById('answerBar')?.hidden) document.getElementById('answer')?.focus();
   });
   function leaveQueue() {
     // the game turns its Ranked button off while it searches
@@ -346,7 +351,7 @@
   }
   function watchGame() {
     leaveQueue();
-    for (const [id, attribute] of [['room', 'hidden'], ['rankedBtn', 'disabled']]) {
+    for (const [id, attribute] of [['room', 'hidden'], ['answerBar', 'hidden'], ['rankedBtn', 'disabled']]) {
       const e = document.getElementById(id);
       if (e) gameWatch.observe(e, { attributes: true, attributeFilter: [attribute] });
     }
@@ -418,15 +423,17 @@
     doc.getElementById('world').style.backgroundImage = url ? `url("${url}")` : '';
     if (url && s.arenaPage) doc.getElementById('world').style.setProperty('visibility', 'visible', 'important');
     else doc.getElementById('world').style.removeProperty('visibility');
-    sample.style.height = `${s.ui * 100}px`;
+    sample.style.height = `${(s.uiSize || 2) * 100}px`;
   }
 
-  // smaller, so it stays quick to load and to store
+  // smaller, so it stays quick to load and to store, and the middle of it in 16:9: the game stretches
+  // a background to that shape
   async function readPicture(file) {
     const image = await createImageBitmap(file);
-    const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
-    const canvas = h('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const wide = Math.min(image.width, image.height * 16 / 9), high = wide * 9 / 16;
+    const width = Math.max(1, Math.round(Math.min(1920, wide)));
+    const canvas = h('canvas', { width, height: Math.max(1, Math.round(width * 9 / 16)) });
+    canvas.getContext('2d').drawImage(image, (image.width - wide) / 2, (image.height - high) / 2, wide, high, 0, 0, canvas.width, canvas.height);
     image.close();
     return canvas.toDataURL('image/jpeg', 0.85);
   }
@@ -520,9 +527,9 @@
         show();
         return h('label.slider', { ariaLabel: name }, box, text);
       }
-      const box = h(`${type === 'textarea' ? 'textarea' : 'input'}.field`, { value: s[key], spellcheck: false, ariaLabel: name, oninput: () => {
+      const box = h(`${type === 'textarea' ? 'textarea' : 'input'}.field`, { value: s[key], placeholder: ['bgImg', 'cursor'].includes(key) ? 'https://' : '', spellcheck: false, ariaLabel: name, oninput: () => {
         // the picture of a link is behind the 3D scene
-        const first = key === 'bgImg' && !s.bgImg && box.value.trim();
+        const first = key === 'bgImg' && !isLink(s.bgImg) && isLink(box.value);
         change({ [key]: box.value, ...(first ? { noWorld: true } : {}) });
         if (first) switches.noWorld();
       } });
@@ -539,6 +546,11 @@
       try { theme = clean(JSON.parse(await navigator.clipboard.readText())); } catch { /* not a theme */ }
       if (!theme) return say('There is no theme on the clipboard.', 'red');
       if (theme.safe.arena === 'custom') delete theme.safe.arena; // their picture is not in the theme
+      if (!RISKY.some(k => s[k].trim())) return use(theme);
+      say('This replaces your own CSS and links.', '',
+        h('div.themes', {}, button('Cancel', () => ask.replaceChildren()), button('Load it', () => use(theme))));
+    }
+    function use(theme) {
       set({ ...DEFAULTS, ...theme.safe });
       const extra = RISKY.filter(k => theme.risky[k]);
       if (!extra.length) return say('Theme loaded.', '');
@@ -790,7 +802,7 @@
   // before the game sees them. AltGr is Ctrl+Alt on Windows and types letters
   addEventListener('keydown', e => {
     const to = e.altKey && !e.ctrlKey && !e.metaKey && { KeyC: customiser, KeyV: previews }[e.code];
-    if (to) openPage === to ? to.close() : to.open();
+    if (to) { if (!e.repeat) openPage === to ? to.close() : to.open(); } // held down it would flicker
     else if (e.key === 'Escape' && openPage) openPage.close();
     else return;
     e.preventDefault();
