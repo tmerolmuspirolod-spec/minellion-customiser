@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Minellion Customiser
 // @namespace    oogway.minellion.customiser
-// @version      4.0.7
+// @version      4.0.8
 // @description  Change how minellion.io looks for you: backgrounds, colours, buttons and text. Try on every name style from the shop. Both are in the game's menu, or press Alt+C and Alt+V.
 // @match        https://minellion.io/*
 // @run-at       document-idle
@@ -334,6 +334,24 @@
     }
   }
 
+  // a page covers the game, so opening one leaves the ranked queue, like the game's shop does.
+  // A match that was found just before that still opens, and then the page goes away
+  const gameWatch = new MutationObserver(records => {
+    if (records.some(r => r.target.id === 'room' && !r.target.hidden)) openPage?.close();
+    else leaveQueue();
+  });
+  function leaveQueue() {
+    // the game turns its Ranked button off while it searches
+    if (document.getElementById('rankedBtn')?.disabled) document.getElementById('rankedCancel')?.click();
+  }
+  function watchGame() {
+    leaveQueue();
+    for (const [id, attribute] of [['room', 'hidden'], ['rankedBtn', 'disabled']]) {
+      const e = document.getElementById(id);
+      if (e) gameWatch.observe(e, { attributes: true, attributeFilter: [attribute] });
+    }
+  }
+
   // a page like the game's own: title, scrolling middle and a row of buttons
   function page(name, build) {
     const el = h(`div.screen.${name.toLowerCase()}`, { tabIndex: -1, hidden: true });
@@ -345,6 +363,7 @@
         openPage?.close();
         openPage = p;
         before = document.activeElement;
+        watchGame();
         await prepare();
         if (openPage !== p) return;
         if (!built) { built = true; wrap.append(el); build(el, p.close); }
@@ -355,6 +374,7 @@
       close() {
         if (openPage !== p) return;
         openPage = null;
+        gameWatch.disconnect();
         el.hidden = true;
         document.documentElement.removeAttribute('data-mc-page');
         before?.focus?.();
